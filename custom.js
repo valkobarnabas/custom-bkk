@@ -14,6 +14,7 @@
   const errEl = document.getElementById("err");
   const fileJson = document.getElementById("file-json");
   const fileLogo = document.getElementById("file-logo");
+  const fileMark = document.getElementById("file-mark");
 
   const esc = (s) =>
     String(s == null ? "" : s)
@@ -43,6 +44,7 @@
       try {
         const copy = JSON.parse(JSON.stringify(state));
         if (copy.qr) copy.qr.logo = null;
+        copy.mark = null;
         localStorage.setItem(KEY, JSON.stringify({ version: 1, poster: copy }));
       } catch (e2) {
         /* the poster still works for this visit */
@@ -91,6 +93,10 @@
       const built = M.toCfg(state, bits);
       const opts = M.renderOpts(state, built.uw);
       if (state.qr && state.qr.on && state.qr.logo) opts.logo = state.qr.logo;
+      if (state.mark) {
+        opts.mark = state.mark;
+        opts.markRatio = state.markRatio;
+      }
       const res = Poster.render(built.cfg, opts);
       sheet.innerHTML = res.svg;
       const pct = res.info.scale < 0.995 ? `, ${Math.round(res.info.scale * 100)}%` : "";
@@ -140,6 +146,10 @@
       const opts = M.renderOpts(state, built.uw);
       opts.fontCss = await embeddedFontCss();
       if (state.qr && state.qr.on && state.qr.logo) opts.logo = state.qr.logo;
+      if (state.mark) {
+        opts.mark = state.mark;
+        opts.markRatio = state.markRatio;
+      }
       const res = Poster.render(built.cfg, opts);
       res.svg = res.svg.replace(/ data-e="[^"]*"/g, "");
       const base = slug();
@@ -209,7 +219,13 @@
       field("Stop number", textInput("stopId", state.stopId)) +
       field("On the stop bar", textInput("street", state.street, ` placeholder="on eastbound Market"`)) +
       `</div>` +
+      `<p class="hint">Leave the stop number blank when this agency does not use stop numbers. None are printed.</p>` +
       `<label class="check"><input type="checkbox" data-bind="startsHere"${state.startsHere ? " checked" : ""} /> Every trip starts at this stop</label>` +
+      `<p class="lbl">Agency logo</p>` +
+      (state.mark
+        ? `<span class="logo-row"><img src="${state.mark}" alt="" /><button type="button" data-act="clear-mark">Remove logo</button></span>`
+        : `<button type="button" data-act="pick-mark">Add a logo</button>`) +
+      `<p class="hint">Sits at the top left, to the left of the route squares.</p>` +
       `<p class="lbl">Route squares</p>` +
       routes +
       `<button type="button" data-act="add-route">Add route</button>` +
@@ -819,6 +835,16 @@
       schedule();
       return;
     }
+    if (act === "pick-mark") {
+      fileMark.click();
+      return;
+    }
+    if (act === "clear-mark") {
+      state.mark = null;
+      rerender();
+      schedule();
+      return;
+    }
     if (act === "up" || act === "down") {
       const list = state[btn.dataset.list];
       move(list, i, act === "up" ? -1 : 1, btn.dataset.list);
@@ -867,30 +893,45 @@
     reader.readAsText(file);
   });
 
-  fileLogo.addEventListener("change", () => {
-    const file = fileLogo.files && fileLogo.files[0];
-    fileLogo.value = "";
-    if (!file) return;
+  function readImageFile(file, max, done) {
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
-      const max = 128;
       const scale = Math.min(1, max / Math.max(img.width, img.height));
       const c = document.createElement("canvas");
       c.width = Math.max(1, Math.round(img.width * scale));
       c.height = Math.max(1, Math.round(img.height * scale));
       c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
       URL.revokeObjectURL(url);
-      state.qr.logo = c.toDataURL("image/png");
-      state.qr.on = true;
-      rerender();
-      schedule();
+      done(c.toDataURL("image/png"), c.width / c.height);
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
       showErr("Could not read that image.");
     };
     img.src = url;
+  }
+  fileLogo.addEventListener("change", () => {
+    const file = fileLogo.files && fileLogo.files[0];
+    fileLogo.value = "";
+    if (!file) return;
+    readImageFile(file, 128, (uri) => {
+      state.qr.logo = uri;
+      state.qr.on = true;
+      rerender();
+      schedule();
+    });
+  });
+  fileMark.addEventListener("change", () => {
+    const file = fileMark.files && fileMark.files[0];
+    fileMark.value = "";
+    if (!file) return;
+    readImageFile(file, 256, (uri, ratio) => {
+      state.mark = uri;
+      state.markRatio = ratio;
+      rerender();
+      schedule();
+    });
   });
 
   const st = document.createElement("style");

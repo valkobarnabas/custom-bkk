@@ -535,22 +535,23 @@
       while (sw(label, "F-Bold", f) > w - 10 && f > 9) f -= 1;
       return f;
     };
+    const x0 = M + markLead(cfg);
     if (n <= 3) {
       const w = Math.min(82, (196 - 6 * (n - 1)) / n);
       for (let i = 0; i < n; i++) {
         const t = cfg.routes[i];
-        tiles.push({ t, x: M + i * (w + 6), y: 0, w, h: 58, fs: tileFs(t.label, w, 58, 42), r: 9 });
+        tiles.push({ t, x: x0 + i * (w + 6), y: 0, w, h: 58, fs: tileFs(t.label, w, 58, 42), r: 9 });
       }
-      right = M + n * w + (n - 1) * 6;
+      right = x0 + n * w + (n - 1) * 6;
     } else {
       const perRow = Math.ceil(n / 2);
       const w = Math.min(56, (196 - 5 * (perRow - 1)) / perRow);
       cfg.routes.forEach((t, i) => {
         const row = Math.floor(i / perRow);
         const col = i % perRow;
-        tiles.push({ t, x: M + col * (w + 5), y: row * 31, w, h: 27, fs: tileFs(t.label, w, 27, 21), r: 5 });
+        tiles.push({ t, x: x0 + col * (w + 5), y: row * 31, w, h: 27, fs: tileFs(t.label, w, 27, 21), r: 5 });
       });
-      right = M + perRow * w + (perRow - 1) * 5;
+      right = x0 + perRow * w + (perRow - 1) * 5;
     }
     const dx = right + 12;
     const textX = dx + 24;
@@ -588,8 +589,37 @@
     return { tiles, dx, textX, maxW, main, extras, qx };
   }
 
+  /** Width of the agency mark plus the gap before the route squares. 0 when there is no mark. */
+  function markLead(cfg) {
+    const box = markBox(cfg);
+    return box ? box.w + 8 : 0;
+  }
+  function markBox(cfg) {
+    if (!cfg.mark) return null;
+    const ratio = Number(cfg.markRatio) > 0 ? Number(cfg.markRatio) : 1;
+    const h = 58;
+    return { w: Math.max(22, Math.min(110, h * ratio)), h };
+  }
+  function drawMark(d, cfg, HB) {
+    const box = markBox(cfg);
+    if (!box) return;
+    const top = d.Y(HB + box.h);
+    const href = String(cfg.mark).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+    let g = "";
+    if (BWM) {
+      g +=
+        '<defs><filter id="bkkMarkGray" color-interpolation-filters="sRGB">' +
+        '<feColorMatrix type="matrix" values="0.2126 0.7152 0.0722 0 0 0.2126 0.7152 0.0722 0 0 0.2126 0.7152 0.0722 0 0 0 0 0 1 0"/>' +
+        '<feComponentTransfer><feFuncR type="linear" slope="1.35" intercept="-0.18"/><feFuncG type="linear" slope="1.35" intercept="-0.18"/>' +
+        '<feFuncB type="linear" slope="1.35" intercept="-0.18"/></feComponentTransfer></filter></defs>';
+    }
+    g += `<image href="${href}" x="${n2(M)}" y="${top}" width="${n2(box.w)}" height="${n2(box.h)}" preserveAspectRatio="xMidYMid meet"${BWM ? ' filter="url(#bkkMarkGray)"' : ""}/>`;
+    d.raw(g);
+  }
+
   function drawHeader(d, cfg, W, HB, RC) {
     const hl = headerLayout(cfg, W);
+    drawMark(d, cfg, HB);
     for (const tl of hl.tiles) {
       d.rect(tl.x, HB + (tl.h === 27 ? 31 - tl.y : 0), tl.w, tl.h, { fill: BWM ? BW_TILE : tl.t.color, r: tl.r });
       const by = HB + (tl.h === 27 ? 31 - tl.y : 0);
@@ -961,6 +991,15 @@
     return { W: M + dcols * COL_PITCH + tcols * TCOL_PITCH - 16 + M, H };
   }
 
+  /** The line under the stop name. A blank stop number means this agency does not use them. */
+  function stopSub(cfg) {
+    const id = String(cfg.stopId == null ? "" : cfg.stopId).trim();
+    const street = String(cfg.street || "").trim();
+    if (id && street) return `Stop #${id}, ${street}`;
+    if (id) return `Stop #${id}`;
+    return street;
+  }
+
   function stopBar(cfg) {
     const avail = COL_W - (LINE_REL + 14) - 8;
     let fs = 13;
@@ -1254,8 +1293,8 @@
       const nx = (it.lane ? SPUR_REL : LINE_REL) + 14;
       for (const s of it.chips || []) col = Math.max(col, nx - 6 + ledWidth(s) + 2);
     }
-    const sub = `Stop #${cfg.stopId}${cfg.street ? ", " + cfg.street : ""}`;
-    col = Math.max(col, LINE_REL + 14 + 8 + sw(sub, "F-Reg", 6.6));
+    const sub = stopSub(cfg);
+    if (sub) col = Math.max(col, LINE_REL + 14 + 8 + sw(sub, "F-Reg", 6.6));
     let rw = 0;
     for (const dest of cfg.dests) {
       if (!dest.blocks.length) continue;
@@ -1475,11 +1514,14 @@
       if (c === 0) {
         d.text(ox + LINE_REL + 14, barTop - (bar.lines.length > 1 ? 15 : 17), bar.lines[0], "F-Bold", bar.fs, WHITE);
         if (bar.lines.length > 1) d.text(ox + LINE_REL + 14, barTop - 15 - bar.fs * 1.15, bar.lines[1], "F-Bold", bar.fs, WHITE);
-        let sub = `Stop #${cfg.stopId}${cfg.street ? ", " + cfg.street : ""}`;
-        let sf = 7.8;
-        while (sw(sub, "F-Reg", sf) > COL_W - (LINE_REL + 14) - 8 && sf > 6.2) sf -= 0.2;
-        sub = ellipsize(sub, "F-Reg", sf, COL_W - (LINE_REL + 14) - 8);
-        d.text(ox + LINE_REL + 14, barTop - bar.h + 10, sub, "F-Reg", sf, WHITE);
+        const sub0 = stopSub(cfg);
+        if (sub0) {
+          let sf = 7.8;
+          let sub = sub0;
+          while (sw(sub, "F-Reg", sf) > COL_W - (LINE_REL + 14) - 8 && sf > 6.2) sf -= 0.2;
+          sub = ellipsize(sub, "F-Reg", sf, COL_W - (LINE_REL + 14) - 8);
+          d.text(ox + LINE_REL + 14, barTop - bar.h + 10, sub, "F-Reg", sf, WHITE);
+        }
       }
 
       const mainRows = rows.filter((r) => !r.it.lane);
@@ -1998,6 +2040,10 @@
     const BAR = BWM ? BLACK : norm(RC) === norm(NAVY) ? BAR_BG_DIM : BAR_BG;
 
     d.rect(0, 0, W, H, { fill: WHITE });
+    if (opts.mark) {
+      cfg.mark = opts.mark;
+      if (opts.markRatio) cfg.markRatio = opts.markRatio;
+    }
     const hl = drawHeader(d, cfg, W, HB, RC);
     drawQr(d, cfg, hl, HB, opts.logo);
     drawDiagram(d, cfg, P, RC, BAR);
@@ -2008,7 +2054,8 @@
     if (legend) drawLegend(d, cfg, legend.x, RW, legend.top, P.legH);
     drawFooter(d, cfg, RC, RX0, RWall, W);
 
-    const title = `Route ${cfg.routes.map((r) => r.label).join(", ")} \u2013 ${cfg.stopName} (Stop #${cfg.stopId}) timetable`;
+    const idBit = String(cfg.stopId || "").trim() ? ` (Stop #${String(cfg.stopId).trim()})` : "";
+    const title = `Route ${cfg.routes.map((r) => r.label).join(", ")} \u2013 ${cfg.stopName}${idBit} timetable`;
     const style = `<style>${opts.fontCss || ""}${CLASS_CSS}</style>`;
     // Fit-to-letter: the same poster, shrunk onto a letter sheet (portrait or landscape).
     const fit = opts.fit === "letter";

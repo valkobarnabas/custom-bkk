@@ -134,6 +134,8 @@
         extra: "",
       },
       qr: { on: false, url: "", caption: "LIVE DEPARTURES", logo: null },
+      mark: null,
+      markRatio: 1,
       sizes: { names: 1, minutes: 1, times: 1, title: 1 },
       opts: {
         letter: true,
@@ -251,6 +253,8 @@
         extra: "",
       },
       qr: { on: true, url: "https://harborcity.example/transit/stop/410", caption: "LIVE DEPARTURES", logo: null },
+      mark: null,
+      markRatio: 1,
       sizes: { names: 1, minutes: 1, times: 1, title: 1 },
       opts: {
         letter: true,
@@ -541,7 +545,7 @@
       stretchLines: !!o.stretch,
       bw: !!o.bw,
       noSource: !!o.noSource,
-      noIds: !!o.noIds,
+      noIds: !!o.noIds || !String((state && state.stopId) || "").trim(),
       bandRoutes: !!o.bandRoutes,
       edits: {
         sizes: { names: factor(s.names), minutes: factor(s.minutes), times: factor(s.times), title: factor(s.title) },
@@ -625,6 +629,8 @@
     if (src.opts) s.opts = Object.assign(s.opts, src.opts);
     if (src.sizes) s.sizes = Object.assign(s.sizes, src.sizes);
     if (src.qr) s.qr = Object.assign(s.qr, src.qr);
+    s.mark = typeof src.mark === "string" && src.mark ? src.mark : null;
+    s.markRatio = Number(src.markRatio) > 0.05 ? Number(src.markRatio) : 1;
     if (Array.isArray(src.disclaimer)) s.disclaimer = [str(src.disclaimer[0], ""), str(src.disclaimer[1], "")];
     return s;
   }
