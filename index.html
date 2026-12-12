@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Custom stop poster</title>
+  <link rel="stylesheet" href="custom.css" />
+</head>
+<body class="custom-page">
+  <div class="app">
+    <div id="editor" class="editor"></div>
+    <div class="stage">
+      <div class="preview-bar" id="preview-bar">
+        <span class="meta" id="meta"></span>
+        <button type="button" class="primary" data-act="print">Print</button>
+        <button type="button" data-act="svg">SVG</button>
+        <button type="button" data-act="html">HTML</button>
+      </div>
+      <p id="err" class="err" hidden></p>
+      <div id="sheet" class="poster-sheet"></div>
+      <p class="click-hint">Click a departure time to cycle * and §. Shift-click puts that time in parentheses. Ctrl-click underlines it.</p>
+    </div>
+  </div>
+
+  <footer class="site-foot">
+    <span>© Barnabás Valkó 2026. A citizen-made layout, not an official transit bulletin.</span>
+  </footer>
+
+  <input type="file" id="file-json" accept="application/json,.json" hidden />
+  <input type="file" id="file-logo" accept="image/*" hidden />
+  <noscript><p class="site-foot">This page needs JavaScript to draw the poster.</p></noscript>
+  <script src="js/font-metrics.js"></script>
+  <script src="js/poster-core.js"></script>
+  <script src="qrcode.js"></script>
+  <script src="model.js"></script>
+  <script src="custom.js"></script>
+</body>
+</html>
