@@ -236,8 +236,9 @@
     // dashed outline and lettering in the route's colour (black in black and white)
     if (r.near) {
       const nc = BWM ? BLACK : r.c;
+      const ink = BWM ? BLACK : r.t && String(r.t).toLowerCase() === INK ? r.t : nc;
       d.rect(x, y - h / 2, w, h, { fill: WHITE, stroke: nc, sw: 1, dash: NEAR_DASH });
-      d.text(x + w / 2, y - fs * 0.35, label, "F-Bold", fs, nc, { anchor: "middle" });
+      d.text(x + w / 2, y - fs * 0.35, label, "F-Bold", fs, ink, { anchor: "middle" });
       return x + w + 1.8;
     }
     d.rect(x, y - h / 2, w, h, { fill: r.c });
@@ -1231,6 +1232,7 @@
       return custom.map((r) => ({
         n: String(r.n),
         c: BWM ? (r.near ? BLACK : BW_XFER) : r.c,
+        t: BWM ? WHITE : r.t,
         near: !!r.near,
         gap: !!r.gap,
       }));
@@ -1246,7 +1248,7 @@
   function walkSample(cfg) {
     const w = cfg.legend && cfg.legend.walkSample;
     if (!w) return { n: "R", c: BWM ? BLACK : NAVY, ft: 200 };
-    return { n: w.n || "R", c: BWM ? BLACK : w.c || NAVY, ft: w.ft == null ? 200 : w.ft };
+    return { n: w.n || "R", c: BWM ? BLACK : w.c || NAVY, t: BWM ? WHITE : w.t, ft: w.ft == null ? 200 : w.ft };
   }
   function sampleRunWidth(samples) {
     let w = 0;
@@ -1894,7 +1896,8 @@
     const k = Math.min(1, (footW - 24) / (need - 24));
     // black and white: an outline like the yellow box, so it does not compete with the current stop
     d.rect(M, FB, footW, 64, BWM ? { fill: WHITE, stroke: BLACK, sw: 1.6, r: 3 } : { fill: RC, r: 3 });
-    const FT = BWM ? BLACK : WHITE;
+    const routeInk = cfg.routes[0] && cfg.routes[0].textColor;
+    const FT = BWM ? BLACK : routeInk || WHITE;
     if (F1) d.text(M + 12, FB + 48, F1, "F-Bold", 9.5 * k, FT);
     if (F2) d.text(M + 12, FB + 28, F2, "F-Bold", 15.5 * k, FT);
     // phone on the left, e-mail flush right
@@ -1934,17 +1937,19 @@
       d.text(vx, vy, txt, font, VFS, "#333333");
       vx += sw(txt, font, VFS);
     };
-    if (cfg.validFrom && cfg.validFromOnly) {
+    const from = String(cfg.validFrom || "").trim();
+    const to = String(cfg.validTo || "").trim();
+    if (from && (cfg.validFromOnly || !to)) {
       piece("Valid from ", "F-Ital");
-      piece(cfg.validFrom, "F-Bold");
+      piece(from, "F-Bold");
       piece(".", "F-Ital");
-    } else if (cfg.validFrom && cfg.validTo) {
+    } else if (from && to) {
       piece("Valid from ", "F-Ital");
-      piece(cfg.validFrom, "F-Bold");
+      piece(from, "F-Bold");
       piece(" until ", "F-Ital");
-      piece(cfg.validTo, "F-Bold");
+      piece(to, "F-Bold");
       piece(".", "F-Ital");
-    } else {
+    } else if (cfg.valid) {
       piece(`Valid ${cfg.valid}.`, "F-Bold");
     }
     // Disclaimer: two fixed lines at one shared size

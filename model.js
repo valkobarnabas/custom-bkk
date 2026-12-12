@@ -368,6 +368,11 @@
         route: String(r.label).trim(),
       }));
     if (!tiles.length) tiles.push({ id: "", label: "1", color: "#2272B5", textColor: "#ffffff", route: "1" });
+    const inkFor = (color) => {
+      const c = hex(color, "#333366");
+      const hit = tiles.find((t) => t.color === c);
+      return hit ? hit.textColor : contrast(c);
+    };
 
     const items = (state.stops || []).map((s) => {
       const groups = (s.groups || [])
@@ -376,7 +381,7 @@
             .filter((r) => String(r.n || "").trim())
             .map((r) => {
               const c = hex(r.c, "#333366");
-              return { n: String(r.n).trim(), c, t: contrast(c) };
+              return { n: String(r.n).trim(), c, t: inkFor(c) };
             }),
           walk: g.walk === "" || g.walk == null || !Number(g.walk) ? null : Math.round(Number(g.walk)),
         }))
@@ -459,7 +464,8 @@
       for (const g of s.groups || []) {
         const first = (g.routes || []).find((r) => String(r.n || "").trim());
         if (g.walk && Number(g.walk) && first) {
-          walkEx = { n: String(first.n).trim(), c: hex(first.c, "#333366"), ft: Math.round(Number(g.walk)) };
+          const c = hex(first.c, "#333366");
+          walkEx = { n: String(first.n).trim(), c, t: inkFor(c), ft: Math.round(Number(g.walk)) };
           break;
         }
       }
@@ -474,17 +480,18 @@
           const n = String(r.n || "").trim();
           if (!n || seenBadges.has(n)) continue;
           seenBadges.add(n);
-          samples.push({ n, c: hex(r.c, "#333366") });
+          const c = hex(r.c, "#333366");
+          samples.push({ n, c, t: inkFor(c) });
           if (samples.length === 3) break;
         }
         if (samples.length === 3) break;
       }
       if (samples.length === 3) break;
     }
-    if (!samples.length) tiles.slice(0, 3).forEach((t) => samples.push({ n: t.label, c: t.color }));
+    if (!samples.length) tiles.slice(0, 3).forEach((t) => samples.push({ n: t.label, c: t.color, t: t.textColor }));
     if (state.opts && state.opts.plain) {
       const near = walkEx || samples[0];
-      if (near) samples.push({ n: near.n, c: near.c, near: true, gap: true });
+      if (near) samples.push({ n: near.n, c: near.c, t: near.t, near: true, gap: true });
     }
     const legend = state.legend || {};
     const qrOn = state.qr && state.qr.on && qrBits;

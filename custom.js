@@ -413,7 +413,7 @@
       `</div>` +
       field("Vertical source line", textInput("source", state.source)) +
       `<label class="check"><input type="checkbox" data-bind="opts.noSource" data-invert="1"${state.opts.noSource ? "" : " checked"} /> Show the vertical source line</label>` +
-      `<label class="check"><input type="checkbox" data-bind="opts.validFromOnly"${state.opts.validFromOnly ? " checked" : ""} /> Validity line says only “Valid from”, with no end date</label>` +
+      `<label class="check"><input type="checkbox" data-bind="opts.validFromOnly"${state.opts.validFromOnly ? " checked" : ""} /> Hide the end date and say only “Valid from”</label>` +
       field(
         "Walking distances",
         `<select data-bind="walkUnit"><option value="ft"${state.walkUnit !== "m" ? " selected" : ""}>Feet</option><option value="m"${state.walkUnit === "m" ? " selected" : ""}>Meters</option></select>`
